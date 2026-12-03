@@ -1,5 +1,3 @@
-
-
 # Hero in Dark
 
 Hero in Dark is a small dungeon adventure game I made using Python and Pygame.
@@ -9,7 +7,6 @@ In this game, you control a hero and explore dark dungeons. You need to collect 
 ## The idea
 
 The dungeon is dark. You can only see a circle of light around you, and that light is your torch. The torch burns down over time, so you cannot wander forever. Every level you must find a key hidden somewhere in the maze, then reach the exit door. The deeper you go, the bigger the maps and the more monsters and traps you meet. At the bottom waits the Dark Lord, and the treasure he guards.
-
 
 ## How to Play
 
@@ -24,32 +21,31 @@ The dungeon is dark. You can only see a circle of light around you, and that lig
 - **W** – Move Up
 - **A** – Move Left
 - **S** – Move Down
-- **D – Move Right**
-- J \_ Attack on Monster
+- **D** – Move Right
+- **J** – Attack monsters
 
-## Run from Source Code
+## Install and Run
 
-1. Install Python.
+You need **Python 3.10 or newer** and **Pygame 2**.
 
-2. Install Pygame:
+1. Clone or download this repository.
+2. Open the project folder in a terminal.
+3. Install Pygame:
 
-   `pip install pygame`
+```bash
+pip install pygame
+```
 
-3. Download or clone this repository.
+4. Start the game:
 
-4. Open the project folder.
+```bash
+python hero_in_dark.py
+```
 
-5. Run:
-
-   `python main.py`
-
-i hope it's not enough for you it's my 4 re-ship 😔
-
-i put lots of effort in this game&#x20;
+Run the command from the project folder because the game loads images from the `assets` folder.
 
 Have fun playing!
 
-<<<<<<< HEAD
 ## The levels
 
 | Level | Name | Map size (tiles) |
@@ -76,24 +72,13 @@ Each map is generated like this:
 
 Every corridor joins two rooms, so the whole map is one connected piece. Spike traps are timed (they are not walls) and only sit inside rooms, so they can never block the way. Monsters only patrol inside their room.
 
-You can check this yourself.  generates 200 random maps for every level and verifies that the key, the exit (or the boss room in level 7) and every room can be reached from the start:
+You can check this yourself. The test script generates 200 random maps for every level and verifies that the key, the exit (or the boss room in level 7), and every room can be reached from the start. Run it from the project folder:
 
+```bash
+python test_levels.py
 ```
 
-```
-
-## Install and run
-
-You need **Python 3.10 or newer** and **Pygame 2**.
-
-```
-pip install pygame
-python hero_in_dark.py
-```
-
-Run the game from the project folder, because it loads images from the `assets` folder next to it.
-
-To test the gameplay without the menu you can also run `python dungeon.py`.
+To test the gameplay without the menu, run `python dungeon.py` from the project folder.
 
 ### Make a Windows .exe
 
@@ -176,9 +161,9 @@ Code ke starting mein kuch values rakhi hain jo poore game mein use hoti hain.
 - `TORCH_DRAIN = 1.8 / FPS`: Torch ki energy dheere-dheere kam hoti rehti hai. Agar game 60 FPS par chal raha hai, to ek second mein lagbhag 1.8 energy kam hoti hai. Is hisaab se 100 energy around 55 seconds chal sakti hai.
 - `LEVEL_SIZES`: Ismein alag-alag levels ke map ka size rakha hai.
 - `ROOM_COUNT`: Ismein bataya gaya hai ki kis level mein kitne rooms hone chahiye.
-- `THEMES`: Ismein har level ke colours aur theme ki settings rakhi hain................
+- `THEMES`: Ismein har level ke colours aur theme ki settings rakhi hain.
 
-In sab values ko alag rakhne ka fayda ye hai ki mujhe baar-baar poore code mein changes nahi karne padte. Ek jagah value change karne se uska effect game mein aa jata hai........
+In sab values ko alag rakhne ka fayda ye hai ki mujhe baar-baar poore code mein changes nahi karne padte. Ek jagah value change karne se uska effect game mein aa jata hai.
 
 ## 2. Helper Functions
 
@@ -189,7 +174,6 @@ Maine kuch chhote functions banaye hain jo game ke different parts mein baar-baa
 - Agar image file nahi milti, to `None` return karta hai, jisse missing image ki wajah se game crash nahi hota.
 -
 - `get_font()`: Font ko baar-baar load karne ke bajaye ek baar banakar cache mein rakhta hai. Isse performance better rehti hai.
--
 - `draw_text()`: Ye text ko screen par draw karta hai. Pehle text ke peeche thoda black shadow banata hai aur phir original text draw karta hai. Isse text background se clearly alag dikhta hai.
 - `play_sound()`: Game ki sound files ko load karta hai aur unhe dictionary mein save rakhta hai. Agar wahi sound dobara chahiye, to use baar-baar load nahi karna padta.
 
@@ -203,8 +187,6 @@ Game mein player, monsters, boss, coins, keys aur doosri cheezon ki images use h
 
 Agar koi image available nahi hai, to uski jagah `None` milta hai. Uske baad game mein `pygame.draw` ki help se simple shapes banayi ja sakti hain.
 
-
-
 Iska fayda ye hai ki agar koi image missing bhi ho, tab bhi game ke baaki parts chal sakte hain.
 
 ## 4. Map Generation (Map Banana)
@@ -212,8 +194,6 @@ Iska fayda ye hai ki agar koi image missing bhi ho, tab bhi game ke baaki parts 
 Ye game ke important parts mein se ek hai. Har level ka dungeon map randomly generate hota hai.
 
 Map ek grid ki tarah kaam karta hai:
-
-
 
 - `1` ka matlab wall yani deewar.
 - `0` ka matlab floor yani chalne wali jagah.
@@ -420,9 +400,6 @@ Level complete hone par game ka next progression handle hota hai.
 
 Overall, maine game ko alag-alag classes aur functions mein divide kiya hai, taaki movement, map, enemies, lighting aur level progression ko independently manage aur improve kiya ja sake.
 
-
 ## Credits
-=======
->>>>>>> 9bfc3f3b4b354dcfbf795f53b90d3f39818f2801
 
 Made by Abdulla with Python and Pygame.
