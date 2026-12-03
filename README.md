@@ -1,78 +1,55 @@
+
+
 # Hero in Dark
 
-A 2D dungeon-adventure game made with **Python and Pygame**. You are a lone hero in a pitch-black dungeon with only a torch for company. Find the key, dodge the spike traps, fight the monsters, keep your torch alive, and survive seven levels to face the **Dark Lord** and win his treasure chest.
+Hero in Dark is a small dungeon adventure game I made using Python and Pygame.
+
+In this game, you control a hero and explore dark dungeons. You need to collect coins, find keys, avoid traps and reach the exit. Be careful because you have limited lives and energy!
 
 ## The idea
 
 The dungeon is dark. You can only see a circle of light around you, and that light is your torch. The torch burns down over time, so you cannot wander forever. Every level you must find a key hidden somewhere in the maze, then reach the exit door. The deeper you go, the bigger the maps and the more monsters and traps you meet. At the bottom waits the Dark Lord, and the treasure he guards.
 
-## Features
 
-- **7 levels**, each with its own name and colour theme (stone, blue cave, green tunnel, red halls, purple throne room).
-- **Random maps every time you play.** Maps get bigger as you go, from 28x20 tiles in level 1 to 52x36 tiles in level 7. The camera follows the hero.
-- **Torch darkness.** You only see near you. The light shrinks as the torch burns out and grows back when you pick up a torch.
-- **Patrolling monsters** with walking animation. They walk back and forth inside their room.
-- **Sword attack** with a short cooldown. Monsters fall after two hits.
-- **Timed spike traps** that show a red warning before the spikes pop up.
-- **Health hearts, torch bar, score, key indicator and a minimap** on the screen.
-- **Boss fight** in level 7: the Dark Lord patrols, chases you, attacks, and has his own health bar.
-- **Loot chest** drops when the boss dies. Touch it to win.
-- **Main menu** with loading screen, Settings (sound on/off), Shop (coming soon) and Stats (your last game and your best score).
-- **Pause menu**, game-over screen with instant retry, level-complete and win screens.
-- Works with or without art files. If an image is missing, the game draws a simple shape instead, so it never crashes because of a missing picture.
+## How to Play
 
-## How to play
+- Collect coins to increase your score.
+- Find the key to unlock the exit.
+- Avoid traps.
+- Reach the exit to complete the level.
+- Try to survive with your remaining lives.
 
-| Key | What it does |
-| --- | --- |
-| `W` `A` `S` `D` or arrow keys | Move |
-| `SPACE` (or `J`, `Z`) | Sword attack |
-| `ESC` or `P` | Pause (then `ESC`/`ENTER` to continue, `M` for the main menu) |
-| Mouse, or `W`/`S` + `ENTER` | Choose buttons in the menu |
+## Controls
 
-### Goal of each level
+- **W** – Move Up
+- **A** – Move Left
+- **S** – Move Down
+- **D – Move Right**
+- J \_ Attack on Monster
 
-1. Explore the dungeon and **find the key** (the HUD shows `Key: NO` until you pick it up).
-2. Walk to the **exit door**. It stays locked until you have the key.
-3. Stay alive. Finishing a level gives you **one extra heart** (up to the maximum of 5).
+## Run from Source Code
 
-### Level 7: the Dark Lord
+1. Install Python.
 
-Level 7 has no key and no exit. A big throne room holds the Dark Lord. Beat him and a **loot chest** appears where he fell. Touch the chest to win the game.
+2. Install Pygame:
 
-- The boss has 150 health and your sword does 12 damage per hit, so you need about 13 hits.
-- He walks a patrol route. When you come within about 350 pixels he starts chasing you. When you get close he plays an attack animation and the hit lands in the middle of it.
-- You are faster than him. Hit, step back, and hit again.
-- The level has extra hearts and torches. Use them.
+   `pip install pygame`
 
-## Game rules
+3. Download or clone this repository.
 
-**Health.** You start with 5 hearts. After you get hurt you are protected for about 1.5 seconds and the hero blinks. At 0 hearts the game is over, and you can press `R` to retry the same level.
+4. Open the project folder.
 
-**What hurts you**
+5. Run:
 
-- Touching a patrolling monster: 1 heart.
-- Standing on spikes while they are up: 1 heart. Spikes cycle about every 2 seconds, show red warning spikes first, and then pop up.
-- The Dark Lord's attack: 1 heart.
-- Your torch running out of energy: 1 heart, then the torch is refilled.
+   `python main.py`
 
-**The torch.** The torch bar goes down by about 1.8 per second (a full bar lasts about 55 seconds). Each torch pickup gives 50 energy back. The lower the torch, the smaller your circle of light. Torches and the key glow a little, so you can spot them from far away.
+i hope it's not enough for you it's my 4 re-ship 😔
 
-**Pickups**
+i put lots of effort in this game&#x20;
 
-| Item | Effect | Score |
-| --- | --- | --- |
-| Small coin | Coin counter +1 | 10 |
-| Medium coin | Coin counter +2 | 20 |
-| Large gold coin | Coin counter +5 | 50 |
-| Key | Opens the exit door | 25 |
-| Torch | Refills 50 torch energy | 15 |
-| Heart | +1 heart (only if you are hurt) | - |
-| Monster defeated | Sometimes drops a coin | 20 |
-| Level completed | +1 heart | 50 |
-| Dark Lord defeated | Chest appears | 300 |
-| Win the game | Bonus for hearts left | 50 per heart |
+Have fun playing!
 
+<<<<<<< HEAD
 ## The levels
 
 | Level | Name | Map size (tiles) |
@@ -445,5 +422,7 @@ Overall, maine game ko alag-alag classes aur functions mein divide kiya hai, taa
 
 
 ## Credits
+=======
+>>>>>>> 9bfc3f3b4b354dcfbf795f53b90d3f39818f2801
 
 Made by Abdulla with Python and Pygame.
