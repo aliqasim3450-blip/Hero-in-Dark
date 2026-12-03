@@ -1,12 +1,13 @@
 # -*- mode: python ; coding: utf-8 -*-
+# Hero in Dark ka exe banane ki file.   Chalane ke liye:   pyinstaller main.spec
 
 
 a = Analysis(
-    ['main.py'],
+    ['hero_in_dark.py'],
     pathex=[],
     binaries=[],
-    datas=[],
-    hiddenimports=[],
+    datas=[('assets', 'assets')],
+    hiddenimports=['dungeon', 'boss', 'menu_ui'],
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
@@ -22,7 +23,7 @@ exe = EXE(
     a.binaries,
     a.datas,
     [],
-    name='main',
+    name='HeroInDark',
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,

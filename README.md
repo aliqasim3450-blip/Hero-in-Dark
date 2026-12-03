@@ -22,7 +22,8 @@ The dungeon is dark. You can only see a circle of light around you, and that lig
 - **A** – Move Left
 - **S** – Move Down
 - **D** – Move Right
-- **J** – Attack monsters
+- **SPACE** or **J** – Attack monsters
+- **ESC** – Pause
 
 ## Install and Run
 
@@ -72,11 +73,7 @@ Each map is generated like this:
 
 Every corridor joins two rooms, so the whole map is one connected piece. Spike traps are timed (they are not walls) and only sit inside rooms, so they can never block the way. Monsters only patrol inside their room.
 
-You can check this yourself. The test script generates 200 random maps for every level and verifies that the key, the exit (or the boss room in level 7), and every room can be reached from the start. Run it from the project folder:
-
-```bash
-python test_levels.py
-```
+The generator checks this by itself. After it builds a map, it walks from the start tile to every room, the key and the exit (or the boss room in level 7). If anything cannot be reached, the map is thrown away and a new one is built (up to 80 tries). So no level can be a dead end.
 
 To test the gameplay without the menu, run `python dungeon.py` from the project folder.
 
@@ -96,7 +93,6 @@ hero_in_dark.py   main file: loading screen, menu, settings, shop, stats
 menu_ui.py        the main menu (wooden buttons, torch glow, embers)
 dungeon.py        the real game: map generator, hero, monsters, traps, torch, HUD
 boss.py           the Dark Lord boss and the loot chest
-test_levels.py    checks that every generated level can be finished
 assets/
   menu/           main_menu_clean.png
   player/         frame_01.png ... frame_16.png
@@ -120,9 +116,11 @@ The game uses these files if they exist and falls back to simple drawn shapes if
 | `assets/door/` | Optional: `exit_closed.png`, `exit_open.png`. |
 | `assets/sounds/` | Optional: `coin`, `hurt`, `attack`, `key`, `orb`, `heart`, `win` as `.wav`, `.ogg` or `.mp3`. |
 
+**About the art:** the main menu artwork (`assets/menu/main_menu_clean.png`) is AI generated. The buttons on top of it are drawn by code in `menu_ui.py`.
+
 ## Things you can tweak
 
-Near the top of `dungeon.py` you can change the map sizes, the number of rooms per level, the torch drain speed and how much a torch refills. In `boss.py` you can change the boss speed, health, damage and how far he sees you. `run_game()` also takes `max_health`, `attack_damage` and `torch_bonus`, which is how the shop upgrades will plug in.
+Near the top of `dungeon.py`, the `LEVELS` table holds the name, map size, room count, room size, colours and tip of every level. `TORCH_DRAIN` and `ORB_REFILL` set how fast the torch burns and how much a torch pickup refills. In `boss.py` you can change the boss speed, health, damage and how far he sees you. `run_game()` also takes `max_health`, `attack_damage` and `torch_bonus`, which is how the shop upgrades will plug in.
 
 ## Known limits and ideas for later
 
@@ -133,273 +131,96 @@ Near the top of `dungeon.py` you can change the map sizes, the number of rooms p
 
 ### AI Usage & Development Transparency
 
-I would like to be transparent about the development process of Hero in Dark.
+Hero in Dark was built with the help of AI (Claude), and I want to be open about it.
 
-Approximately **70% of the game was developed by me independently**, including the core gameplay, game mechanics, design decisions, asset integration, testing, debugging and many improvements.
+**What I did**
+- I came up with the game and designed it: a dark dungeon, a torch that burns down, 7 levels that get bigger, patrolling monsters, the Dark Lord boss fight and the loot chest ending.
+- I decided how the game should behave (health hearts, attack, boss health bar, random maps with different sizes) and kept changing it until it played the way I wanted.
+- I made and collected the art (player, torch, boss) and put the assets together.
+- I tested the game, found problems (like the level with no path) and had them fixed.
+- I built the Windows exe with PyInstaller.
 
-I used AI assistance for approximately **30% of the development**, mainly for some complex programming tasks, problem-solving and technical guidance. I also used AI assistance in `boss.py` and limited parts of `dungeon.py` and `menu_ui.py`.
+**Where AI was used**
+- `dungeon.py`, `menu_ui.py` and `boss.py` were written with AI (Claude), from my design and requirements.
+- The main menu artwork (`assets/menu/main_menu_clean.png`) is AI generated.
 
-AI was used as a supporting tool during development, while I remained actively involved in building, modifying, testing and improving the project.
+# How the Code Works
 
-I have invested a significant amount of time and effort into Hero in Dark. This project represents my dedication, creativity and commitment to improving my game development skills.
+The game is split into a few files so each one has a single job. This is a short tour of `dungeon.py`, then `boss.py`, `menu_ui.py` and `hero_in_dark.py`.
 
-**A Note to the Review Team**
+## dungeon.py
 
-I sincerely request the review team to consider the overall development effort and the work that went into this project. I respect the review guidelines and am always willing to make improvements based on constructive feedback.
+### 1. Settings and the LEVELS table
 
-Thank you for your time, understanding and continued support.
+- `TILE = 48`: every block of the map is 48 pixels.
+- `TORCH_DRAIN = 1.8 / FPS`: the torch loses 1.8 energy per second, so a full 100 lasts about 55 seconds.
+- `LEVELS`: one table with everything about a level: name, map size, number of rooms, room size, floor and wall colours and the tip shown on the intro card. Changing a value here changes the game, no other code needs to change.
 
-# How My Game Works – Code Explanation
+### 2. Helper functions
 
-Maine Hero in Dark ko alag-alag parts mein divide kiya hai, taaki game ka code manage karna aur samajhna easy rahe. Neeche maine explain kiya hai ki game ke different parts kaise kaam karte hain aur maine unhe kis tarah use kiya hai.😵‍💫
+- `shade()` makes a colour lighter or darker.
+- `tile_center()` turns a tile number into the pixel at the middle of that tile.
+- `load_image()` loads a picture and returns `None` if the file is missing, so a missing image never crashes the game.
+- `font_for()` keeps fonts in a cache, and `write()` draws text with a small black shadow so it is easy to read.
+- `SoundBank` loads a sound from `assets/sounds/` the first time it is played and remembers it. If there is no file, nothing plays.
 
-## 1. Settings (Starting Constants)
+### 3. Assets
 
-Code ke starting mein kuch values rakhi hain jo poore game mein use hoti hain.
+The `Assets` class loads every image once when the game starts: tiles, coins, key, hearts, door, the 16 player frames, the torch frames and the monster frames. A missing image stays empty (`None` or `[]`), and the drawing code then draws a simple shape instead.
 
-- `TILE = 48`: Iska matlab map ka har ek block 48 pixels ka hai. Maine poora map isi size ke blocks se banaya hai.
-- `TORCH_DRAIN = 1.8 / FPS`: Torch ki energy dheere-dheere kam hoti rehti hai. Agar game 60 FPS par chal raha hai, to ek second mein lagbhag 1.8 energy kam hoti hai. Is hisaab se 100 energy around 55 seconds chal sakti hai.
-- `LEVEL_SIZES`: Ismein alag-alag levels ke map ka size rakha hai.
-- `ROOM_COUNT`: Ismein bataya gaya hai ki kis level mein kitne rooms hone chahiye.
-- `THEMES`: Ismein har level ke colours aur theme ki settings rakhi hain.
+### 4. Making a level
 
-In sab values ko alag rakhne ka fayda ye hai ki mujhe baar-baar poore code mein changes nahi karne padte. Ek jagah value change karne se uska effect game mein aa jata hai.
+Each level is a grid: `1` is a wall and `0` is floor. `build_layout()` makes one like this:
 
-## 2. Helper Functions
+1. Start with a grid full of walls. In level 7 the big boss room is placed first.
+2. `try_room()` drops rooms at random places, and `too_close()` rejects a room that would touch another one.
+3. `carve_room()` turns the room area into floor.
+4. `carve_path()` joins each new room to the nearest earlier room with a corridor 2 tiles wide. Two extra corridors make loops.
+5. `distances_from()` walks the map from the start tile. If any room cannot be reached, the map is thrown away.
+6. The exit goes in the room farthest from the start and the key goes in some other room. In level 7 the start room is the one farthest from the boss, and there is no exit, only the boss and the chest.
+7. A set called `used` remembers which tiles already have something on them (and the area around the start), so coins, traps, orbs, hearts and monsters never share a tile.
 
-Maine kuch chhote functions banaye hain jo game ke different parts mein baar-baar kaam aate hain.
+`make_layout()` tries up to 80 times. Because every map is checked this way, a level with no path (like the old level 4) cannot happen.
 
-- `shade()`: Iska use kisi colour ko halka ya dark karne ke liye hota hai. Isse game ke visuals mein thoda difference la sakte hain.
-- `load_image()`: Ye image ko load karta hai.&#x20;
-- Agar image file nahi milti, to `None` return karta hai, jisse missing image ki wajah se game crash nahi hota.
--
-- `get_font()`: Font ko baar-baar load karne ke bajaye ek baar banakar cache mein rakhta hai. Isse performance better rehti hai.
-- `draw_text()`: Ye text ko screen par draw karta hai. Pehle text ke peeche thoda black shadow banata hai aur phir original text draw karta hai. Isse text background se clearly alag dikhta hai.
-- `play_sound()`: Game ki sound files ko load karta hai aur unhe dictionary mein save rakhta hai. Agar wahi sound dobara chahiye, to use baar-baar load nahi karna padta.
+### 5. The map picture
 
-Maine in functions ko alag isliye rakha hai taaki ek hi kaam ke liye har jagah same code likhne ki zaroorat na pade.
+`paint_map()` draws the whole level once onto one big surface. While playing, only the part around the camera is copied to the screen. Walls that are deep inside solid rock and never visible are skipped.
 
-## 3. Assets and SpriteSet
+### 6. Game objects
 
-Is part mein game ki images aur sprites ko manage kiya gaya hai.
+- `Pickup`: coin, key, torch orb or heart. They bob up and down using `math.sin()`.
+- `Spikes`: a timer runs from 0 to 129 and starts again. Below 65 the spikes are down, from 65 to 84 they are small and red (warning), from 85 they are up and hurt.
+- `Monster`: walks back and forth between two points inside its room. `hit()` returns `True` when its health reaches zero.
+- `Hero`: a 26x26 collision box (the picture is bigger). `hurt_timer = 90` gives about 1.5 seconds of safety after a hit. `attack_area()` gives the rectangle in front of the hero where the sword hits, and `already_hit` makes sure one swing hits each enemy only once.
 
-Game mein player, monsters, boss, coins, keys aur doosri cheezon ki images use hoti hain. In images ko load karne ka kaam yahan hota hai.
+### 7. LevelRun (playing one level)
 
-Agar koi image available nahi hai, to uski jagah `None` milta hai. Uske baad game mein `pygame.draw` ki help se simple shapes banayi ja sakti hain.
+- `blocked()` checks if a box touches a wall tile, and `move_hero()` moves one pixel at a time so the hero stops right next to a wall.
+- `update()` runs these steps every frame: read keys and move, count down timers, update the minimap, spikes, monsters, boss, pick up items, burn the torch, check the exit, check if the hero is dead. It returns `"complete"`, `"won"`, `"dead"` or `None`.
+- When the torch reaches zero the hero loses one life and the torch refills.
 
-Iska fayda ye hai ki agar koi image missing bhi ho, tab bhi game ke baaki parts chal sakte hain.
+### 8. Darkness and torch
 
-## 4. Map Generation (Map Banana)
+A black surface with alpha 225 covers the screen. A soft round mask is subtracted from it around the hero (`BLEND_RGBA_SUB`), which makes the light. The radius follows the torch energy, so the light shrinks as the torch burns. Masks are cached in `light_masks`, and the key and orbs punch small holes of their own so they can be seen from far away.
 
-Ye game ke important parts mein se ek hai. Har level ka dungeon map randomly generate hota hai.
+### 9. Camera and drawing order
 
-Map ek grid ki tarah kaam karta hai:
+The camera follows the hero but never goes outside the map (`min()` and `max()`). Drawing order: map, spikes, exit, pickups, chest, monsters, boss, hero, darkness, red hit flash, HUD. The darkness comes before the HUD so the hearts and bars always stay clear.
 
-- `1` ka matlab wall yani deewar.
-- `0` ka matlab floor yani chalne wali jagah.
+### 10. Loops and screens
 
-Map generate karne ke liye kuch functions use kiye gaye hain.
+- `LevelRun.play()` is the loop of one level (SPACE/J/Z attack, ESC pause).
+- `pause_screen()` and `show_card()` are the pause screen and the title cards.
+- `run_game()` goes from level 1 to 7, handles game over (R retries the level), and returns a dictionary with the result, level, coins, kills, deaths and score.
 
-**1. `place_room()`**
+## boss.py
 
-Ye map mein random position par rooms banane ke liye jagah select karta hai.
+`Boss` is a small state machine: `patrol` (walk between points), `chase` (hero is within 350 pixels) and `attack` (hero is within 90 pixels). The sword hit lands once, when the attack animation reaches its second frame, then there is a cooldown. Movement is done on the x axis and then the y axis so the boss slides along walls. `LootChest` appears where the boss falls, and touching it wins the game.
 
-**2. `rooms_overlap()`**
+## menu_ui.py and hero_in_dark.py
 
-Ye check karta hai ki naya room pehle se bane hue kisi room ke upar to nahi aa raha. Isse rooms ek doosre ke andar nahi bante.
-
-**3. `carve_rect()`**
-
-Jahan room banana hota hai, wahan ke wall tiles ko floor mein change kar deta hai. Is tarah room ke andar chalne ki jagah ban jati hai.
-
-**4. `carve_corridor()`**
-
-Jab rooms ban jate hain, tab unhe corridors yani raaston se connect kiya jata hai. Har naya room kisi paas wale purane room se connect hota hai.
-
-Maine raaste ko 2 tiles chauda rakha hai, taaki hero aasani se move kar sake.
-
-**5. Extra corridors**
-
-Main rooms ke beech kuch extra raaste bhi banata hoon. Isse map mein loops bante hain aur player ko sirf ek hi fixed route follow nahi karna padta.
-
-**6. `bfs()`**
-
-Ye check karta hai ki starting position se map ke doosre tiles tak pahunchna possible hai ya nahi.
-
-Agar koi room reachable nahi hota, to function `None` return karta hai aur map dobara generate karne ki koshish hoti hai. `generate_level()` maximum 80 attempts karta hai.
-
-Level 4 mein jo pehle no-path problem aayi thi, uska connection bhi isi map generation aur path checking se hai.
-
-**7. Exit and Key**
-
-Exit ko starting point se sabse door wale room mein rakha jata hai. Key ko kisi doosre room mein place kiya jata hai, taaki player ko use collect karna pade.
-
-**8. Used Set**
-
-Maine `used` naam ka set use kiya hai. Iska kaam ye check karna hai ki kisi tile par pehle se koi item ya object to nahi rakha gaya.
-
-Coins, traps, orbs, hearts aur monsters ko place karte waqt iska use hota hai, taaki ek hi jagah par unnecessary objects na aa jayein.
-
-## 5. Map Surface (Map Ki Drawing)
-
-`build_map_surface()` poore map ki drawing ek bade Pygame Surface par banata hai.
-
-Agar har frame mein poora map dobara draw kiya jaye, to game par extra load aa sakta hai. Isliye map ko pehle hi ek Surface par draw kar diya jata hai.
-
-Game chalte waqt camera ke according sirf screen par dikhne wala part display hota hai.
-
-Jo walls floor se connect nahi hoti aur kabhi screen par dikhai nahi deti, unhe draw karne ki zaroorat nahi hoti.
-
-Is technique se unnecessary drawing kam hoti hai aur game smoothly chalne mein help milti hai.
-
-## 6. Items, Traps and Monsters
-
-Is section mein game ke collectable items, traps aur enemies ka code hai.
-
-**Items**
-
-Coins, keys, orbs aur hearts ko ek hi `Item` class se manage kiya gaya hai.
-
-Har item ka type alag ho sakta hai, lekin unhe handle karne ka basic system same rehta hai.
-
-Items ko thoda upar-neeche move karne ke liye `math.sin()` use kiya gaya hai. Isse coins aur doosri cheezein static nahi lagti hain.
-
-**Traps**
-
-Traps mein ek timer use hota hai jo 0 se 129 tak chalta hai aur phir dobara start ho jata hai.
-
-- 0–64: Trap ke spikes neeche rehte hain.
-- 65–84: Warning milti hai aur spikes chhote aur red dikhte hain.
-- 85 ke baad: Spikes upar aa jate hain aur player ko damage pahunch sakta hai.
-
-Isse player ko trap cross karne se pehle uska timing dekhna padta hai.
-
-**Monsters**
-
-Monsters apne diye gaye points ke beech move karte hain.
-
-Jab monster ek point par pahunch jata hai, to wo apna next target select karta hai.
-
-`dx` aur `dy` ki help se monster ko pata chalta hai ki player ya target kis direction mein hai. Isi ke according uski direction change hoti hai.
-
-`hit()` function monster ko damage deta hai. Agar monster ki health khatam ho jati hai, to ye `True` return karta hai.
-
-## 7. Hero (Player System)
-
-Ye section main character ko control karta hai.
-
-- `rect`: Hero ka collision box hai, jiska size 26x26 hai. Character ki actual image isse badi ho sakti hai. Collision check isi box se hota hai.
-- `hurt_timer = 90`: Jab hero ko damage lagta hai, to 90 frames tak use dobara damage se protection milti hai. 60 FPS par ye lagbhag 1.5 seconds hota hai.
-- `attack_timer`: Ye batata hai ki hero ka attack animation ya attack action kitni der tak active rahega.
-- `attack_cooldown`: Ek attack ke baad doosra attack karne se pehle kitna wait karna hai.
-- `attack_rect()`: Ye hero ke saamne ek attack area banata hai. Hero jis direction mein face kar raha hota hai, attack bhi usi taraf hota hai.
-- `hit_list`: Iska use isliye kiya gaya hai taaki ek hi attack swing mein same monster ko baar-baar damage na lage.
-
-In sab cheezon se player ka movement, health aur attack system manage hota hai.
-
-## 8. LevelPlay (Level Ka Main System)
-
-`LevelPlay` class ek level ke andar hone wali activities ko manage karti hai.
-
-Jab naya level start hota hai, iska `__init__()` function level ka data leta hai aur uske according objects create karta hai.
-
-Kuch important functions:
-
-**`hits_wall(rect)`**
-
-Ye check karta hai ki player ka collision box kisi wall se takra raha hai ya nahi.
-
-**`move_hero()`**
-
-Hero ko ek-ek pixel move karta hai. Agar aage wall aa jati hai, to movement rok diya jata hai.
-
-Movement ko chhote steps mein handle karne se hero wall ke andar jaane ke bajaye uske paas ruk sakta hai. Isse wall ke saath movement aur collision handle karna easy hota hai.
-
-**`update()`**
-
-Ye function level ki current situation update karta hai.
-
-Ismein activities ka order kuch is tarah hai:
-
-1. Hero ka movement.
-2. Timers update karna.
-3. Traps check karna.
-4. Monsters update karna.
-5. Boss update karna.
-6. Items collect karna.
-7. Torch energy kam karna.
-8. Exit check karna.
-9. Player ki health check karna.
-
-Situation ke according ye `"complete"`, `"dead"`, `"won"` ya `None` return karta hai.
-
-Isse main game ko pata chalta hai ki level continue karna hai, complete ho gaya hai ya player haar gaya hai.
-
-## 9. Darkness and Torch System
-
-Hero in Dark mein darkness aur torch game ka important feature hai.
-
-Iske liye ek black Surface banaya gaya hai jisme alpha value 225 rakhi gayi hai. Ye Surface poori screen par darkness create karta hai.
-
-Hero ke around ek circular light mask banaya jata hai. `BLEND_RGBA_SUB` ki help se us circle ke andar ka darkness effect kam ho jata hai.
-
-Isse hero ko sirf torch ke aas-paas ka area clearly dikhai deta hai aur baaki map dark rehta hai.
-
-Torch ki energy ke according light ka radius change hota hai. Energy kam hone par light ka area bhi chhota ho jata hai.
-
-`light_cache` ka use light mask ko baar-baar create karne ki zaroorat kam karne ke liye kiya gaya hai.
-
-## 10. Camera and Drawing System
-
-Game mein camera hero ki position ke according move karta hai.
-
-Hero ko screen ke beech mein rakhne ki koshish hoti hai. Lekin jab camera map ke edge par pahunchta hai, to wo map ke bahar nahi jata. Iske liye `min()` aur `max()` use kiye gaye hain.
-
-Drawing ka order bhi important hai. Game mein objects ko is order mein draw kiya jata hai:
-
-1. Map
-2. Traps
-3. Exit
-4. Items
-5. Monsters
-6. Boss
-7. Hero
-8. Darkness
-9. HUD
-
-Darkness ko objects ke baad draw kiya jata hai, taaki torch ka effect poore game world par lage.
-
-HUD ko sabse last mein draw kiya jata hai, taaki health, energy aur doosri information darkness ke upar clearly dikh sake.
-
-## 11. Game Loops and Level Progress
-
-Game ko chalane ke liye alag-alag loops use kiye gaye hain.
-
-**`LevelPlay.run()`**
-
-Ye level ka main loop hai. Ismein player ke keyboard events handle hote hain, game update hota hai aur screen draw hoti hai.
-
-- `SPACE`: Hero attack karta hai.
-- `ESC`: Pause menu open hota hai.
-
-**`pause_screen()`**
-
-Jab player game pause karta hai, to ye function pause screen show karta hai.
-
-**`show_card()`**
-
-Ye screen par chhote information cards ya messages show karne ke liye use hota hai.
-
-**`run_game()`**
-
-Ye main game progression handle karta hai. Ismein level 1 se level 7 tak ka system hai.
-
-Agar player ki health khatam ho jati hai aur game `"dead"` return karta hai, to `R` press karke same level ko dobara try kiya ja sakta hai.
-
-Level complete hone par game ka next progression handle hota hai.
-
-Overall, maine game ko alag-alag classes aur functions mein divide kiya hai, taaki movement, map, enemies, lighting aur level progression ko independently manage aur improve kiya ja sake.
+`menu_ui.py` draws the wooden buttons by code on top of the menu picture. A button's `glow` and `push` values move smoothly toward their target every frame, which gives the hover and press animation. `MainMenu.handle_event()` returns the name of the button that was clicked (or chosen with W/S and ENTER). `hero_in_dark.py` is the main loop: loading screen, menu, settings, shop and stats pages, and it calls `run_game()` when Start is pressed.
 
 ## Credits
 
-Made by Abdulla with Python and Pygame.
+Made by Abdulla with Python and Pygame. Most of the code was written with AI (Claude), see the AI Usage section above.

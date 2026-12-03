@@ -1,234 +1,276 @@
 # =====================================================================
-#  menu_ui.py  -  Hero in Dark ka REAL main menu
-#  Buttons code se draw hote hain (photo ka hissa nahi), isliye
-#  hover, press, glow, keyboard sab kaam karta hai.
+#  menu_ui.py  -  Hero in Dark ka main menu
+#
+#  Menu ki picture (main_menu_clean.png) mein buttons nahi hain.
+#  Buttons yahan code se bante hain, isliye hover, click aur keyboard
+#  sab sach mein kaam karte hain.
+#
+#  hero_in_dark.py in cheezon ko use karta hai:
+#     menu = MainMenu(image_path, (width, height))
+#     menu.handle_event(event)   -> "start" / "settings" / "shop" / "stats" / "quit" ya None
+#     menu.draw(screen)
+#     menu.draw_background(screen)       (settings, shop, stats page ke peeche)
+#     menu.draw_loading(screen, 0..1)
 # =====================================================================
 import math
 import random
+
 import pygame
 
-CROP_X = 130            # background ko left se itna crop karte hain (buttons/title fit ho jayein)
-TORCH_POS = (399, 185)  # artwork mein torch ki jagah (glow yahin lagta hai)
+# --- jagah-jagah ke numbers (ye menu ki picture ke hisaab se hain) ---
+BG_CROP_LEFT = 130           # picture ko left se itna kaat dete hain
+TORCH_POS = (399, 185)       # picture mein torch yahan hai, glow yahin lagta hai
+BUTTON_CENTER_X = 721
+BUTTON_FIRST_Y = 289
+BUTTON_GAP = 52
+BUTTON_SIZE = (215, 46)
+PANEL_RECT = pygame.Rect(596, 252, 250, 290)
+
+# (text, icon ka naam, action ka naam)
+MENU_ITEMS = [
+    ("Start", "play", "start"),
+    ("Settings", "gear", "settings"),
+    ("Shop", "cart", "shop"),
+    ("Stats", "stats", "stats"),
+    ("Quit", "quit", "quit"),
+]
+
+WOOD = (112, 66, 36)
+WOOD_DARK = (62, 36, 18)
+GOLD = (255, 200, 60)
+CREAM = (255, 244, 220)
 
 
-def _make_glow(radius, color):
-    """Soft gol roshni (torch glow ke liye)."""
-    s = pygame.Surface((radius * 2, radius * 2), pygame.SRCALPHA)
+# ---------------------------------------------------------------------
+#  chhote helper functions
+# ---------------------------------------------------------------------
+def mix(color_a, color_b, t):
+    """Do rangon ko milao. t = 0 to color_a, t = 1 to color_b."""
+    return tuple(int(a + (b - a) * t) for a, b in zip(color_a, color_b))
+
+
+def make_round_glow(radius, color):
+    """Gol, naram roshni ki picture (torch ke liye)."""
+    size = radius * 2
+    surf = pygame.Surface((size, size), pygame.SRCALPHA)
     for r in range(radius, 0, -3):
-        a = int(90 * (1 - r / radius) ** 2)
-        pygame.draw.circle(s, (*color, a), (radius, radius), r)
-    return s
+        alpha = int(90 * (1 - r / radius) ** 2)
+        pygame.draw.circle(surf, (*color, alpha), (radius, radius), r)
+    return surf
 
 
-def _draw_icon(surf, kind, cx, cy, color, hole):
-    if kind == "play":
+def draw_icon(surf, name, cx, cy, color, hole_color):
+    """Button ke bayein taraf ka chhota icon, sirf shapes se banaya hai."""
+    if name == "play":
         pygame.draw.polygon(surf, color, [(cx - 8, cy - 11), (cx - 8, cy + 11), (cx + 11, cy)])
 
-    elif kind == "gear":
-        for i in range(8):
-            a = i * math.pi / 4
-            pygame.draw.line(surf, color,
-                             (cx + math.cos(a) * 7, cy + math.sin(a) * 7),
-                             (cx + math.cos(a) * 12, cy + math.sin(a) * 12), 4)
+    elif name == "gear":
+        for k in range(8):
+            angle = k * math.pi / 4
+            inner = (cx + math.cos(angle) * 7, cy + math.sin(angle) * 7)
+            outer = (cx + math.cos(angle) * 12, cy + math.sin(angle) * 12)
+            pygame.draw.line(surf, color, inner, outer, 4)
         pygame.draw.circle(surf, color, (cx, cy), 9)
-        pygame.draw.circle(surf, hole, (cx, cy), 4)
+        pygame.draw.circle(surf, hole_color, (cx, cy), 4)
 
-    elif kind == "cart":
-        pygame.draw.lines(surf, color, False,
-                          [(cx - 13, cy - 10), (cx - 8, cy - 10), (cx - 4, cy + 4),
-                           (cx + 8, cy + 4), (cx + 11, cy - 5), (cx - 7, cy - 5)], 3)
+    elif name == "cart":
+        pygame.draw.lines(surf, color, False, [
+            (cx - 13, cy - 10), (cx - 8, cy - 10), (cx - 4, cy + 4),
+            (cx + 8, cy + 4), (cx + 11, cy - 5), (cx - 7, cy - 5)], 3)
         pygame.draw.circle(surf, color, (cx - 3, cy + 10), 3)
         pygame.draw.circle(surf, color, (cx + 7, cy + 10), 3)
 
-    elif kind == "stats":
-        pygame.draw.rect(surf, color, (cx - 11, cy + 1, 6, 10))
-        pygame.draw.rect(surf, color, (cx - 3, cy - 5, 6, 16))
-        pygame.draw.rect(surf, color, (cx + 5, cy - 11, 6, 22))
+    elif name == "stats":
+        for k, height in enumerate((10, 16, 22)):
+            pygame.draw.rect(surf, color, (cx - 11 + k * 8, cy + 11 - height, 6, height))
 
-    elif kind == "quit":
+    elif name == "quit":
         pygame.draw.rect(surf, color, (cx - 10, cy - 11, 14, 22), 3)
         pygame.draw.line(surf, color, (cx - 2, cy), (cx + 10, cy), 3)
         pygame.draw.polygon(surf, color, [(cx + 6, cy - 6), (cx + 13, cy), (cx + 6, cy + 6)])
 
 
-class MenuButton:
-    """Ek lakdi ka button: hover pe bada + golden glow, click pe dab jata hai."""
-
-    def __init__(self, label, icon, center, size=(215, 46)):
-        self.label = label
+# ---------------------------------------------------------------------
+#  Ek button
+# ---------------------------------------------------------------------
+class WoodButton:
+    def __init__(self, text, icon, center):
+        self.text = text
         self.icon = icon
-        self.base = pygame.Rect(0, 0, *size)
-        self.base.center = center
-        self.hover = 0.0     # 0..1 smooth
-        self.press = 0.0     # 0..1 smooth
+        self.rect = pygame.Rect(0, 0, BUTTON_SIZE[0], BUTTON_SIZE[1])
+        self.rect.center = center
+        self.glow = 0.0      # 0 se 1: mouse/keyboard upar ho to dheere dheere 1 hota hai
+        self.push = 0.0      # 0 se 1: dabaye rakhne par 1
 
-    def update(self, is_selected, is_pressed):
-        self.hover += ((1.0 if is_selected else 0.0) - self.hover) * 0.25
-        self.press += ((1.0 if is_pressed else 0.0) - self.press) * 0.40
+    def update(self, selected, pressed):
+        # har frame target ki taraf thoda sa badhte hain, isse smooth animation milti hai
+        self.glow += ((1.0 if selected else 0.0) - self.glow) * 0.25
+        self.push += ((1.0 if pressed else 0.0) - self.push) * 0.4
 
     def draw(self, screen, font):
-        w, h = self.base.size
-        pad = 12
-        surf = pygame.Surface((w + pad * 2, h + pad * 2), pygame.SRCALPHA)
-        r = pygame.Rect(pad, pad, w, h)
-        g = self.hover
+        # hover par thoda bada aur thoda right, dabane par thoda neeche
+        box = self.rect.inflate(int(10 * self.glow - 14 * self.push), int(4 * self.glow - 6 * self.push))
+        box.x += int(6 * self.glow)
+        box.y += int(3 * self.push)
 
-        # golden glow
-        if g > 0.03:
-            for i in range(5, 0, -1):
-                a = int(34 * g * (6 - i) / 5)
-                pygame.draw.rect(surf, (255, 200, 60, a), r.inflate(i * 4, i * 4), border_radius=14)
+        # golden glow (sirf jab button selected ho)
+        if self.glow > 0.03:
+            halo = pygame.Surface((box.w + 40, box.h + 40), pygame.SRCALPHA)
+            for k in range(5, 0, -1):
+                alpha = int(34 * self.glow * (6 - k) / 5)
+                pygame.draw.rect(halo, (*GOLD, alpha),
+                                 pygame.Rect(20, 20, box.w, box.h).inflate(k * 4, k * 4),
+                                 border_radius=14)
+            screen.blit(halo, (box.x - 20, box.y - 20))
 
-        # lakdi ka body
-        body = (int(112 + 34 * g), int(66 + 22 * g), int(36 + 10 * g))
-        pygame.draw.rect(surf, body, r, border_radius=10)
-        for gy in (r.y + int(h * 0.32), r.y + int(h * 0.66)):          # wood grain
-            pygame.draw.line(surf, (82, 46, 22), (r.x + 8, gy), (r.right - 8, gy), 1)
-        pygame.draw.rect(surf, (178, 118, 66), (r.x + 5, r.y + 3, w - 10, 3), border_radius=2)  # upar ki chamak
-        border = (int(62 + 193 * g), int(36 + 164 * g), int(18 + 30 * g))
-        pygame.draw.rect(surf, border, r, 3, border_radius=10)
+        # lakdi ka body, upar ki chamak aur do lakeerein
+        body = mix(WOOD, (146, 88, 46), self.glow)
+        pygame.draw.rect(screen, body, box, border_radius=10)
+        pygame.draw.rect(screen, (178, 118, 66), (box.x + 5, box.y + 3, box.w - 10, 3), border_radius=2)
+        for frac in (0.32, 0.66):
+            y = box.y + int(box.h * frac)
+            pygame.draw.line(screen, (82, 46, 22), (box.x + 8, y), (box.right - 8, y), 1)
+        pygame.draw.rect(screen, mix(WOOD_DARK, GOLD, self.glow), box, 3, border_radius=10)
 
-        # icon + text
-        icon_color = (255, int(225 + 20 * g), int(170 + 40 * g))
-        _draw_icon(surf, self.icon, r.x + 30, r.centery, icon_color, body)
-        shadow = font.render(self.label, True, (40, 20, 8))
-        text = font.render(self.label, True, (255, 244, 220))
-        tc = (r.centerx + 16, r.centery)
-        surf.blit(shadow, shadow.get_rect(center=(tc[0] + 1, tc[1] + 2)))
-        surf.blit(text, text.get_rect(center=tc))
-
-        # scale: hover = thoda bada, press = dab jaye
-        scale = 1.0 + 0.05 * self.hover - 0.08 * self.press
-        size = (max(1, int(surf.get_width() * scale)), max(1, int(surf.get_height() * scale)))
-        scaled = pygame.transform.smoothscale(surf, size)
-        cx = self.base.centerx + int(6 * self.hover)           # hover pe thoda aage slide
-        cy = self.base.centery + int(3 * self.press)
-        screen.blit(scaled, scaled.get_rect(center=(cx, cy)))
+        # icon aur text
+        draw_icon(screen, self.icon, box.x + 30, box.centery, mix(CREAM, (255, 245, 210), self.glow), body)
+        text_center = (box.centerx + 16, box.centery)
+        shadow = font.render(self.text, True, (40, 20, 8))
+        label = font.render(self.text, True, CREAM)
+        screen.blit(shadow, shadow.get_rect(center=(text_center[0] + 1, text_center[1] + 2)))
+        screen.blit(label, label.get_rect(center=text_center))
 
 
+# ---------------------------------------------------------------------
+#  Poora menu
+# ---------------------------------------------------------------------
 class MainMenu:
-    ITEMS = [
-        ("Start", "play", "start"),
-        ("Settings", "gear", "settings"),
-        ("Shop", "cart", "shop"),
-        ("Stats", "stats", "stats"),
-        ("Quit", "quit", "quit"),
-    ]
+    def __init__(self, image_path, size):
+        self.width, self.height = size
 
-    def __init__(self, bg_path, size):
-        self.w, self.h = size
-
-        # background: height ke hisaab se scale + side se crop (photo stretch nahi hoti)
-        img = pygame.image.load(bg_path).convert()
-        scale = self.h / img.get_height()
-        img = pygame.transform.smoothscale(img, (int(img.get_width() * scale), self.h))
-        if img.get_width() >= CROP_X + self.w:
-            self.bg = img.subsurface(pygame.Rect(CROP_X, 0, self.w, self.h)).copy()
+        # picture ko height ke hisaab se scale karte hain (stretch nahi hoti), phir side se kaat dete hain
+        picture = pygame.image.load(image_path).convert()
+        ratio = self.height / picture.get_height()
+        scaled_w = int(picture.get_width() * ratio)
+        picture = pygame.transform.smoothscale(picture, (scaled_w, self.height))
+        if scaled_w >= BG_CROP_LEFT + self.width:
+            crop = pygame.Rect(BG_CROP_LEFT, 0, self.width, self.height)
+            self.background = picture.subsurface(crop).copy()
         else:
-            self.bg = pygame.transform.smoothscale(img, size)
+            self.background = pygame.transform.smoothscale(picture, size)
 
-        self.font = pygame.font.Font(None, 34)
+        self.big_font = pygame.font.Font(None, 34)
         self.small_font = pygame.font.Font(None, 26)
 
-        self.buttons = [MenuButton(label, icon, (721, 289 + 52 * i))
-                        for i, (label, icon, _) in enumerate(self.ITEMS)]
-        self.actions = [a for _, _, a in self.ITEMS]
-        self.selected = 0
-        self.pressed = None
+        self.buttons = []
+        self.actions = []
+        for number, (text, icon, action) in enumerate(MENU_ITEMS):
+            center = (BUTTON_CENTER_X, BUTTON_FIRST_Y + BUTTON_GAP * number)
+            self.buttons.append(WoodButton(text, icon, center))
+            self.actions.append(action)
 
-        # buttons ke peeche halka dark panel
-        self.panel = pygame.Surface((250, 290), pygame.SRCALPHA)
+        self.selected = 0        # kaun sa button chuna hua hai
+        self.pressed = None      # kaun sa button dabaya hua hai
+
+        # buttons ke peeche halka kaala panel
+        self.panel = pygame.Surface(PANEL_RECT.size, pygame.SRCALPHA)
         pygame.draw.rect(self.panel, (12, 8, 28, 150), self.panel.get_rect(), border_radius=16)
-        pygame.draw.rect(self.panel, (255, 200, 80, 70), self.panel.get_rect(), 2, border_radius=16)
+        pygame.draw.rect(self.panel, (*GOLD, 70), self.panel.get_rect(), 2, border_radius=16)
 
-        self.glow = _make_glow(110, (255, 170, 60))
-        self.embers = [self._new_ember(True) for _ in range(30)]
+        self.torch_glow = make_round_glow(110, (255, 170, 60))
+        self.embers = [self.new_ember(anywhere=True) for _ in range(30)]
 
-    # ---------- embers (udti hui chingariyan) ----------
-    def _new_ember(self, anywhere=False):
-        y = random.uniform(0, self.h) if anywhere else self.h + 5
-        return [random.uniform(0, self.w), y, random.uniform(0.3, 1.0),
-                random.randint(1, 3), random.uniform(0, 6.28)]
+    # ----- chingariyan -----
+    def new_ember(self, anywhere=False):
+        y = random.uniform(0, self.height) if anywhere else self.height + 5
+        return {
+            "x": random.uniform(0, self.width),
+            "y": y,
+            "speed": random.uniform(0.3, 1.0),
+            "size": random.randint(1, 3),
+            "phase": random.uniform(0, 6.28),
+        }
 
-    def _draw_embers(self, screen):
-        t = pygame.time.get_ticks() / 1000
-        for e in self.embers:
-            e[1] -= e[2]
-            e[0] += math.sin(t * 1.5 + e[4]) * 0.3
-            if e[1] < -5:
-                e[:] = self._new_ember()
-            b = 0.5 + 0.5 * math.sin(t * 4 + e[4])
-            dot = pygame.Surface((8, 8))
-            pygame.draw.circle(dot, (int(255 * b), int(150 * b), int(40 * b)), (4, 4), e[3])
-            screen.blit(dot, (e[0], e[1]), special_flags=pygame.BLEND_RGB_ADD)
+    def draw_embers(self, screen, seconds):
+        for ember in self.embers:
+            ember["y"] -= ember["speed"]
+            ember["x"] += math.sin(seconds * 1.5 + ember["phase"]) * 0.3
+            if ember["y"] < -5:
+                ember.update(self.new_ember())
+            blink = 0.5 + 0.5 * math.sin(seconds * 4 + ember["phase"])
+            color = (int(255 * blink), int(150 * blink), int(40 * blink))
+            pygame.draw.circle(screen, color, (int(ember["x"]), int(ember["y"])), ember["size"])
 
-    # ---------- background (settings/shop/stats mein bhi use hota hai) ----------
+    # ----- background (settings, shop, stats page bhi isi ko use karte hain) -----
     def draw_background(self, screen):
-        screen.blit(self.bg, (0, 0))
-        t = pygame.time.get_ticks() / 1000
-        flicker = 0.75 + 0.25 * math.sin(t * 9) * math.sin(t * 4.3)
-        self.glow.set_alpha(int(255 * flicker))
-        screen.blit(self.glow, self.glow.get_rect(center=TORCH_POS))
-        self._draw_embers(screen)
+        seconds = pygame.time.get_ticks() / 1000
+        screen.blit(self.background, (0, 0))
+        flicker = 0.75 + 0.25 * math.sin(seconds * 9) * math.sin(seconds * 4.3)
+        self.torch_glow.set_alpha(int(255 * flicker))
+        screen.blit(self.torch_glow, self.torch_glow.get_rect(center=TORCH_POS))
+        self.draw_embers(screen, seconds)
 
-    # ---------- loading screen ----------
     def draw_loading(self, screen, progress):
         self.draw_background(screen)
+
         box = pygame.Surface((300, 62), pygame.SRCALPHA)
         pygame.draw.rect(box, (10, 6, 20, 190), box.get_rect(), border_radius=12)
         screen.blit(box, (12, 524))
-        dots = "." * (int(pygame.time.get_ticks() / 350) % 4)
+
+        dots = "." * ((pygame.time.get_ticks() // 350) % 4)
         screen.blit(self.small_font.render("Loading" + dots, True, (255, 230, 150)), (26, 530))
+
         bar = pygame.Rect(24, 556, 265, 14)
+        filled = pygame.Rect(bar.x, bar.y, int(bar.w * progress), bar.h)
         pygame.draw.rect(screen, (30, 16, 30), bar, border_radius=7)
-        fill = bar.copy()
-        fill.width = int(bar.width * progress)
-        if fill.width > 0:
-            pygame.draw.rect(screen, (255, 190, 50), fill, border_radius=7)
+        if filled.w > 0:
+            pygame.draw.rect(screen, (255, 190, 50), filled, border_radius=7)
         pygame.draw.rect(screen, (255, 220, 120), bar, 2, border_radius=7)
 
-    # ---------- events: koi action mile to string return karta hai ----------
-    def _index_at(self, pos):
-        for i, b in enumerate(self.buttons):
-            if b.base.collidepoint(pos):
-                return i
+    # ----- events -----
+    def button_at(self, pos):
+        for number, button in enumerate(self.buttons):
+            if button.rect.collidepoint(pos):
+                return number
         return None
 
     def handle_event(self, event):
-        n = len(self.buttons)
+        """Koi button dabe to uska action ka naam lautata hai, nahi to None."""
+        count = len(self.buttons)
 
         if event.type == pygame.MOUSEMOTION:
-            i = self._index_at(event.pos)
-            if i is not None:
-                self.selected = i
+            number = self.button_at(event.pos)
+            if number is not None:
+                self.selected = number
 
         elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-            i = self._index_at(event.pos)
-            if i is not None:
-                self.selected = i
-                self.pressed = i
+            number = self.button_at(event.pos)
+            if number is not None:
+                self.selected = number
+                self.pressed = number
 
         elif event.type == pygame.MOUSEBUTTONUP and event.button == 1:
-            i = self._index_at(event.pos)
-            p = self.pressed
+            number = self.button_at(event.pos)
+            was_pressed = self.pressed
             self.pressed = None
-            if p is not None and p == i:          # button par hi chhoda to click maana jaye
-                return self.actions[i]
+            # click tabhi maana jayega jab mouse usi button par chhoda jaye
+            if was_pressed is not None and was_pressed == number:
+                return self.actions[number]
 
         elif event.type == pygame.KEYDOWN:
             if event.key in (pygame.K_UP, pygame.K_w):
-                self.selected = (self.selected - 1) % n
+                self.selected = (self.selected - 1) % count
             elif event.key in (pygame.K_DOWN, pygame.K_s):
-                self.selected = (self.selected + 1) % n
+                self.selected = (self.selected + 1) % count
             elif event.key in (pygame.K_RETURN, pygame.K_SPACE):
                 return self.actions[self.selected]
 
         return None
 
-    # ---------- menu draw ----------
+    # ----- menu draw -----
     def draw(self, screen):
         self.draw_background(screen)
-        screen.blit(self.panel, (596, 252))
-        for i, b in enumerate(self.buttons):
-            b.update(i == self.selected, i == self.pressed)
-            b.draw(screen, self.font)
+        screen.blit(self.panel, PANEL_RECT.topleft)
+        for number, button in enumerate(self.buttons):
+            button.update(number == self.selected, number == self.pressed)
+            button.draw(screen, self.big_font)
