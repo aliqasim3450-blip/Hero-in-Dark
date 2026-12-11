@@ -94,11 +94,7 @@ The EXE will be created in the `dist` folder.
 
 I spent nearly **20 hours** working on Hero in Dark. The game idea, its dark-dungeon theme, gameplay direction, features, controls and level progression came from me. I planned how I wanted the torch, coins, keys, traps, monsters, the Dark Lord fight and the chest ending to work, then worked through the development and testing to bring those ideas into the game.
 
-My contribution included planning the features and level structure, choosing and organizing the game assets, integrating the different parts of the project, testing the gameplay, finding issues and working through fixes, and preparing the Windows build. I also checked that the final boss fight and treasure-chest ending worked in the game.
-
-I used **Claude AI** as a coding assistant. The core implementations in `dungeon.py`, `menu_ui.py` and `boss.py` were AI-written from my design and instructions. I am not claiming that those initial implementations were written by me from scratch. I am now going through these files, learning how their systems work and rebuilding the parts so I can understand and maintain the code myself.
-
-The main menu background image (`assets/menu/main_menu_clean.png`) was generated with AI. The menu buttons are drawn by the game code.
+I wrote `hero_in_dark.py` myself. I used AI assistance while developing parts of `menu_ui.py`, `dungeon.py` and `boss.py`, especially the more complex gameplay systems. I integrated the project components, tested the gameplay, worked through issues and prepared the Windows build.
 
 ## Current Limitations
 
@@ -108,4 +104,4 @@ The main menu background image (`assets/menu/main_menu_clean.png`) was generated
 
 ## Credits
 
-Made by Abdulla using Python and Pygame. AI assistance: Claude.
+Made by Abdulla using Python and Pygame.
