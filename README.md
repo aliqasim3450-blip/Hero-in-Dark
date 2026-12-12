@@ -77,7 +77,7 @@ The game loads artwork from the `assets` folder. Some image files are optional; 
 - `assets/door/` – Optional exit door images
 - `assets/sounds/` – Optional sound effects
 
-**AI-made artwork:** The main menu background image (`assets/menu/main_menu_clean.png`) was generated with AI. The menu buttons are drawn by the game code.
+**Menu artwork:** The main menu background (`assets/menu/main_menu_clean.png`) is original, procedurally drawn artwork made with Pygame shapes. The menu buttons are also drawn by the game code.
 
 ## Build a Windows EXE
 
